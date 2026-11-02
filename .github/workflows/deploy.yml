@@ -1,35 +1,38 @@
 name: Деплой
 on:
-  pull_request:
-    types:
-     - synchronized
-    branches:
-      - main
   push:
-    branches:
-     - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
     steps:
-      - name: Тащим ключик
+      - name: Подготовка SSH
         run: |
-          echo "${{ secrets.SSH_KEY }}" > deploy_key.pem
-          chmod 600 deploy_key.pem
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Deploy to server via SSH
+      - name: Деплой на сервер
         run: |
-          ssh -i deploy_key.pem -p ${{ secrets.PORT }} -o StrictHostKeyChecking=no ${{ secrets.USER }}@${{ secrets.HOST }} << 'EOF'
+          ssh -i ~/.ssh/deploy_key -p ${{ secrets.PORT }} \
+            ${{ secrets.USER }}@${{ secrets.HOST }} << 'EOF'
             set -e
             cd /srv/schedule
-            echo "🧠 Пулимся с гита..."
             git checkout main
             git pull origin main
-
-            echo "🔄 Роняем сервисы..."
-            docker compose --profile prod down
             docker compose --profile prod up -d --build
-
-            echo "✅ Сервисы восстановлены. Изменения применены"
+            echo "✅ Готово"
           EOF
+
+      - name: Удалить ключ
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

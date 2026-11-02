@@ -74,9 +74,14 @@ async def get_current_version() -> Dict[str, str]:
             f"Failed to get version: {response.status_code} {response.text}"
         )
 
-    version_obj = response.json()["body"]["content"][0]
+    version_obj = response.json()["body"]["content"]
+    current_version = dict()
+    for item in version_obj:
+        if item["versionStatus"] == "ACTIVE":
+            current_version = item
+    print(response.json())
 
     return {
-        "version_name": version_obj["versionName"],
-        "version_code": version_obj["versionCode"],
+        "version_name": current_version["versionName"],
+        "version_code": current_version["versionCode"],
     }

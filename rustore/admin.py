@@ -1,8 +1,8 @@
-from django.contrib import admin
+from unfold.admin import ModelAdmin
 from app.admin import admin_site
 from rustore.models import RustoreVersion
 
-class RustoreVersionAdmin(admin.ModelAdmin):
+class RustoreVersionAdmin(ModelAdmin):
     list_display = ("versionName", "versionCode")
     search_fields = ("versionName", "versionCode")
     ordering = ("-versionCode",)
