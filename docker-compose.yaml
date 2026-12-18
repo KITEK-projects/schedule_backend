@@ -96,20 +96,6 @@ services:
             - prod
         restart: unless-stopped
 
-    vk-webhook:
-        container_name: omsktec-vk-webhook
-        build:
-            context: ./vk-webhook
-        environment:
-            VK_CONFIRMATION_CODE: ${VK_CONFIRMATION_CODE}
-            VK_SECRET: ${VK_SECRET}
-        networks:
-            - schedule
-        profiles:
-            - prod
-        restart: unless-stopped
-
-
 networks:
     schedule:
         external: true

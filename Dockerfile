@@ -1,54 +1,47 @@
-#########################
-# api/Dockerfile
-#########################
+# syntax=docker/dockerfile:1.7
 
 # ----------------------
 # Общий базовый слой
 # ----------------------
 FROM python:3.12-slim AS base
 
-# Не буферизируем вывод Python
-ENV PYTHONUNBUFFERED=1
-ENV POETRY_VIRTUALENVS_CREATE=false
+ENV PYTHONUNBUFFERED=1 \
+    POETRY_VIRTUALENVS_CREATE=false \
+    POETRY_NO_INTERACTION=1
 
-# Установка Poetry
-RUN pip install --no-cache-dir poetry
+# Poetry ставится отдельным слоем, он меняется редко
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install poetry==2.5.3
 
-
-# Рабочая директория
 WORKDIR /app
 
-# Копируем манифесты зависимостей
-COPY pyproject.toml ./
+# Копируем и pyproject.toml, и poetry.lock: резолв зависимостей пропускается
+COPY pyproject.toml poetry.lock ./
 
-# Предварительно загружаем зависимости Poetry для кеша
-RUN poetry install --no-root --only main
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    --mount=type=cache,target=/root/.cache/pip \
+    poetry install --no-root --only main
 
 # ----------------------
 # Этап разработки
 # ----------------------
 FROM base AS dev
 
-# Устанавливаем все зависимости (включая dev)
-RUN poetry install --no-root
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    --mount=type=cache,target=/root/.cache/pip \
+    poetry install --no-root
 
-# Копируем код приложения
 COPY . .
 
-# Команды миграций и статики при старте
-CMD ["sh", "-c", \
-    "poetry run python manage.py migrate && \
-     poetry run python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
 
 # ----------------------
 # Этап продакшена
 # ----------------------
 FROM base AS prod
 
-# Копируем код приложения
 COPY . .
 
-RUN poetry run python manage.py collectstatic --noinput
+RUN python manage.py collectstatic --noinput
 
-# Запуск — сначала миграции, потом uwsgi/uvicorn/gunicorn
-CMD ["sh", "-c", "poetry run python manage.py migrate && poetry run uvicorn app.asgi:application --host 0.0.0.0 --port 8000 --workers 2"]
+CMD ["sh", "-c", "python manage.py migrate && uvicorn app.asgi:application --host 0.0.0.0 --port 8000 --workers 2"]
