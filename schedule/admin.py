@@ -1,9 +1,11 @@
-from unfold.admin import ModelAdmin, TabularInline
-from .models import Client, ScheduleDay, Lesson, ScheduleFile, ScheduleTimeType, Bell
-from app.admin import admin_site
-from import_export.admin import ImportExportModelAdmin
-from unfold.contrib.import_export.forms import ExportForm, ImportForm
 from import_export import resources
+from import_export.admin import ImportExportModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
+from unfold.contrib.import_export.forms import ExportForm, ImportForm
+
+from app.admin import admin_site
+
+from .models import Bell, Client, Lesson, ScheduleDay, ScheduleFile, ScheduleTimeType
 
 
 class ClientAdmin(ModelAdmin):
@@ -20,8 +22,16 @@ class ScheduleDayAdmin(ModelAdmin):
 
 class LessonAdmin(ModelAdmin):
     search_fields = ("schedule__client__client_name", "title")
-    list_display = ("schedule", "schedule__id", "schedule__client__client_name", "number", "title", "type", "partner",
-                    "location")
+    list_display = (
+        "schedule",
+        "schedule__id",
+        "schedule__client__client_name",
+        "number",
+        "title",
+        "type",
+        "partner",
+        "location",
+    )
     list_filter = ("schedule", "number", "title", "type", "partner", "location")
 
 
@@ -34,7 +44,7 @@ class BellInline(TabularInline):
     model = Bell
     extra = 7
     max_num = 10
-    fields = ('lesson_number', 'display_text')
+    fields = ("lesson_number", "display_text")
 
 
 class BellResource(resources.ModelResource):
@@ -53,7 +63,7 @@ class ScheduleTimeTypeAdmin(ModelAdmin, ImportExportModelAdmin):
 class BellAdmin(ModelAdmin, ImportExportModelAdmin):
     import_form_class = ImportForm
     export_form_class = ExportForm
-    list_display = ('schedule_type', 'lesson_number', 'display_text')
+    list_display = ("schedule_type", "lesson_number", "display_text")
 
 
 admin_site.register(Client, ClientAdmin)

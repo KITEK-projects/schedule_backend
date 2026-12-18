@@ -2,8 +2,7 @@ from django.contrib import admin, messages
 
 from app.admin import admin_site
 from notification.models import FCMToken
-from notification.notification import send_notifications_by_clients
-from schedule.models import Client
+from notification.notification import send_notifications
 from unfold.admin import ModelAdmin
 
 class FCMTokenAdmin(ModelAdmin):
@@ -18,20 +17,25 @@ class FCMTokenAdmin(ModelAdmin):
         Отправить уведомление только тем клиентам, чьи токены выбраны в админке.
         """
         try:
-            # Получаем всех клиентов, у которых есть выбранные токены
-            client_ids = queryset.values_list("client_id", flat=True).distinct()
-            clients = (
-                Client.objects.filter(id__in=client_ids)
-                .prefetch_related("fcm_tokens")
+            notified_clients, sent_messages = send_notifications(
+                queryset.select_related("client")
             )
 
-            send_notifications_by_clients(clients)
-
-            self.message_user(
-                request,
-                f"✅ Уведомления отправлены {clients.count()} клиентам.",
-                level=messages.SUCCESS,
-            )
+            if sent_messages:
+                self.message_user(
+                    request,
+                    (
+                        "✅ Уведомления отправлены: "
+                        f"{notified_clients} клиент(ам), {sent_messages} сообщений."
+                    ),
+                    level=messages.SUCCESS,
+                )
+            else:
+                self.message_user(
+                    request,
+                    "⚠️ Уведомления не отправлены (ошибка Firebase).",
+                    level=messages.WARNING,
+                )
 
         except Exception as e:
             self.message_user(

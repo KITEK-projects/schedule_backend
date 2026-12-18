@@ -1,7 +1,6 @@
 [project]
 name = "api"
 version = "0.1.0"
-package-mode = false
 description = "Backend for Приложение КИТЭКа"
 authors = [
     {name = "xaoriGit",email = "xaorinit@gmail.com"}
@@ -36,3 +35,5 @@ build-backend = "poetry.core.masonry.api"
 [tool.poetry.group.dev.dependencies]
 django-stubs = "^5.2.1"
 
+[tool.poetry]
+package-mode = false
