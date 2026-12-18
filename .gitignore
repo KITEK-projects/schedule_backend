@@ -4,7 +4,6 @@ pgdata/
 *.pyc
 media/
 service-account.json
-poetry.lock
 
 __pycache__
 
