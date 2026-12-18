@@ -31,6 +31,7 @@ class LessonAdmin(ModelAdmin):
         "type",
         "partner",
         "location",
+        "predict_location",
     )
     list_filter = ("schedule", "number", "title", "type", "partner", "location")
 

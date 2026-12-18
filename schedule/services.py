@@ -15,6 +15,10 @@ from schedule.schemas import (
     ClientSchema,
     LessonItemSchema,
     LessonSchema,
+    PredictClientScheduleSchema,
+    PredictLessonSchema,
+    PredictLocationErrorSchema,
+    PredictLocationResponseSchema,
     ScheduleDaySchema,
 )
 from schedule.urls import is_lower_course
@@ -73,6 +77,7 @@ def get_schedule_for_client(client_name: str, client_time: date) -> ClientSchema
                     type=lesson.type,
                     partner=lesson.partner,
                     location=lesson.location or "",
+                    predict_location=lesson.predict_location,
                 )
             )
 
@@ -94,6 +99,118 @@ def get_schedule_for_client(client_name: str, client_time: date) -> ClientSchema
         )
 
     return data
+
+
+def set_predicted_locations(
+    payload: list[PredictClientScheduleSchema],
+) -> PredictLocationResponseSchema:
+    """Дополняет существующие пары кабинетами, распознанными ИИ."""
+    errors: list[PredictLocationErrorSchema] = []
+    lessons_to_update: dict[int, Lesson] = {}
+    changed_client_ids: set[int] = set()
+
+    def reject_item(
+        client_data: PredictClientScheduleSchema,
+        lesson_data: PredictLessonSchema,
+        item_index: int,
+        code: str,
+        message: str,
+    ) -> None:
+        errors.append(
+            PredictLocationErrorSchema(
+                client_name=client_data.client_name,
+                date=client_data.schedule.date.isoformat(),
+                lesson_number=lesson_data.number,
+                item_index=item_index,
+                code=code,
+                message=message,
+            )
+        )
+
+    def reject_lesson(
+        client_data: PredictClientScheduleSchema,
+        lesson_data: PredictLessonSchema,
+        code: str,
+        message: str,
+    ) -> None:
+        for item_index in range(len(lesson_data.items)):
+            reject_item(client_data, lesson_data, item_index, code, message)
+
+    with transaction.atomic():
+        for client_data in payload:
+            client = Client.objects.filter(
+                client_name=client_data.client_name
+            ).first()
+
+            if client is None:
+                for lesson_data in client_data.schedule.lessons:
+                    reject_lesson(
+                        client_data,
+                        lesson_data,
+                        "client_not_found",
+                        "Клиент не найден",
+                    )
+                continue
+
+            schedule_day = ScheduleDay.objects.filter(
+                client=client,
+                date=client_data.schedule.date,
+            ).first()
+
+            if schedule_day is None:
+                for lesson_data in client_data.schedule.lessons:
+                    reject_lesson(
+                        client_data,
+                        lesson_data,
+                        "schedule_day_not_found",
+                        "День расписания не найден",
+                    )
+                continue
+
+            for lesson_data in client_data.schedule.lessons:
+                lessons = list(
+                    schedule_day.lessons.filter(number=lesson_data.number)
+                )
+
+                if not lessons:
+                    reject_lesson(
+                        client_data,
+                        lesson_data,
+                        "lesson_not_found",
+                        "Пара с указанным номером не найдена",
+                    )
+                    continue
+
+                for item_index, item in enumerate(lesson_data.items):
+                    if item_index >= len(lessons):
+                        reject_item(
+                            client_data,
+                            lesson_data,
+                            item_index,
+                            "lesson_item_not_found",
+                            "Элемент пары не найден",
+                        )
+                        continue
+
+                    lesson = lessons[item_index]
+                    lesson.predict_location = item.location
+                    lessons_to_update[lesson.id] = lesson
+                    changed_client_ids.add(client.id)
+
+        if lessons_to_update:
+            Lesson.objects.bulk_update(
+                list(lessons_to_update.values()), ["predict_location"]
+            )
+            Client.objects.filter(id__in=changed_client_ids).update(last_update=now())
+
+    if lessons_to_update:
+        clear_all_cache()
+
+    return PredictLocationResponseSchema(
+        updated_count=len(lessons_to_update),
+        rejected_count=len(errors),
+        errors=errors,
+    )
 
 
 def _lessons_snapshot(lessons_qs) -> set[tuple]:

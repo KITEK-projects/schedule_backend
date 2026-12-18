@@ -9,6 +9,7 @@ FROM python:3.12-slim AS base
 
 # Не буферизируем вывод Python
 ENV PYTHONUNBUFFERED=1
+ENV POETRY_VIRTUALENVS_CREATE=false
 
 # Установка Poetry
 RUN pip install --no-cache-dir poetry

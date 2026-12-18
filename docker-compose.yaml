@@ -14,7 +14,7 @@ services:
             POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
             POSTGRES_DB: ${POSTGRES_DB_NAME}
         volumes:
-            - ./pgdata:/var/lib/postgresql/data
+            - ./pgdata:/var/lib/postgresql
         networks:
             - schedule
         healthcheck:

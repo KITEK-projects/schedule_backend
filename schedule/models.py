@@ -52,6 +52,7 @@ class Lesson(models.Model):
     type = models.CharField(max_length=50)
     partner = models.CharField(max_length=255)
     location = models.CharField(max_length=50, null=True, blank=True)
+    predict_location = models.CharField(max_length=50, null=True, blank=True)
 
     class Meta:
         ordering = ["title", "number"]

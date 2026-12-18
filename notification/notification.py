@@ -7,7 +7,6 @@ from firebase_admin import exceptions, messaging
 from notification.models import FCMToken
 from schedule.models import Client
 
-
 BATCH_SIZE = 500  # ограничение FCM API
 
 # Токены с этими ошибками можно безвозвратно удалять. Остальные ошибки
@@ -70,7 +69,9 @@ def _send_batch(
 ) -> tuple[int, set[int]]:
     try:
         response = messaging.send_each(messages)
-        print(f"✅ Отправлено {response.success_count}, ❌ ошибок {response.failure_count}")
+        print(
+            f"✅ Отправлено {response.success_count}, ❌ ошибок {response.failure_count}"
+        )
     except Exception as e:
         print(f"🔥 Ошибка при отправке батча: {e}")
         return 0, set()
@@ -93,6 +94,8 @@ def _send_batch(
         print(f"🗑️ Удалено {deleted_count} невалидных токенов")
 
     if good_tokens:
-        FCMToken.objects.filter(token__in=good_tokens).update(last_used_at=timezone.now())
+        FCMToken.objects.filter(token__in=good_tokens).update(
+            last_used_at=timezone.now()
+        )
 
     return response.success_count, notified_client_ids
